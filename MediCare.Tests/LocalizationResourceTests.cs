@@ -26,6 +26,8 @@ public sealed partial class LocalizationResourceTests
         "Views/Shared/_PrintLayout.cshtml",
         "Views/Account/Login.cshtml",
         "Views/Account/Register.cshtml",
+        "Views/Account/_GoogleButton.cshtml",
+        "Views/Account/CompleteGoogleAccount.cshtml",
         "Views/Account/VerifyEmail.cshtml",
         "Views/Account/ForgotPassword.cshtml",
         "Views/Account/ResetPassword.cshtml",

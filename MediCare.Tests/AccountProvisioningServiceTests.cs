@@ -221,6 +221,71 @@ public sealed class AccountProvisioningServiceTests
         Assert.Contains("User name", Assert.Single(result.Errors), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task External_patient_registration_creates_a_confirmed_patient_with_the_google_login()
+    {
+        var fixture = new Fixture();
+        var result = await fixture.CreateService().RegisterExternalPatientAsync(
+            new RegisterExternalPatientRequest("010 1234 5678", " Salma ", "salma@example.invalid", "Google", "google-sub-1"), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("+201012345678", result.CanonicalPhone);
+        var external = Assert.Single(fixture.Identity.ExternalUsers);
+        Assert.Equal("+201012345678", external.UserName);
+        Assert.Equal("salma@example.invalid", external.Email);
+        Assert.Equal("Patient", external.Role);
+        Assert.Equal("Google", external.LoginProvider);
+        Assert.Equal("google-sub-1", external.ProviderKey);
+        var patient = Assert.Single(fixture.Repository.Patients);
+        Assert.Equal("Salma", patient.FullName);
+        Assert.Equal("+201012345678", patient.PhoneNumber);
+        Assert.True(fixture.UnitOfWork.WasCommitted);
+    }
+
+    [Fact]
+    public async Task External_patient_registration_rejects_a_number_that_already_has_a_patient()
+    {
+        var fixture = new Fixture();
+        fixture.Repository.ExistingPatientPhone = "+201012345678";
+
+        var result = await fixture.CreateService().RegisterExternalPatientAsync(
+            new RegisterExternalPatientRequest("010 1234 5678", "Salma", "salma@example.invalid", "Google", "google-sub-1"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("A patient account already uses this phone number.", Assert.Single(result.Errors));
+        Assert.Empty(fixture.Identity.ExternalUsers);
+        Assert.Empty(fixture.Repository.Patients);
+    }
+
+    [Fact]
+    public async Task External_patient_registration_rejects_an_email_that_already_has_an_account()
+    {
+        var fixture = new Fixture();
+        fixture.Identity.ExistingEmail = "salma@example.invalid";
+
+        var result = await fixture.CreateService().RegisterExternalPatientAsync(
+            new RegisterExternalPatientRequest("010 1234 5678", "Salma", "salma@example.invalid", "Google", "google-sub-1"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("An account with this email already exists.", Assert.Single(result.Errors));
+        Assert.Empty(fixture.Identity.ExternalUsers);
+        Assert.Empty(fixture.Repository.Patients);
+    }
+
+    [Fact]
+    public async Task External_patient_registration_rejects_an_invalid_number()
+    {
+        var fixture = new Fixture();
+
+        var result = await fixture.CreateService().RegisterExternalPatientAsync(
+            new RegisterExternalPatientRequest("12345", "Salma", "salma@example.invalid", "Google", "google-sub-1"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Enter a valid Egyptian mobile number.", Assert.Single(result.Errors));
+        Assert.Empty(fixture.Identity.ExternalUsers);
+        Assert.Empty(fixture.Repository.Patients);
+    }
+
     private sealed class Fixture
     {
         public FakeIdentityStore Identity { get; } = new();
@@ -265,9 +330,21 @@ public sealed class AccountProvisioningServiceTests
         public string? LastRole { get; private set; }
         public string? ExistingEmail { get; set; }
         public string? CreateFailure { get; set; }
+        public List<ExternalUserRecord> ExternalUsers { get; } = [];
+
+        public sealed record ExternalUserRecord(string UserName, string Email, string FullName, string Role, string LoginProvider, string ProviderKey);
 
         public Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken) =>
             Task.FromResult(string.Equals(ExistingEmail, email, StringComparison.OrdinalIgnoreCase));
+
+        public Task<IdentityAccountCreateResult> CreateWithExternalLoginAsync(string userName, string email, string fullName, string phoneNumber, string role, string loginProvider, string providerKey, CancellationToken cancellationToken)
+        {
+            if (CreateFailure is not null)
+                return Task.FromResult(IdentityAccountCreateResult.Failure([CreateFailure]));
+            Users.Add(Guid.NewGuid());
+            ExternalUsers.Add(new ExternalUserRecord(userName, email, fullName, role, loginProvider, providerKey));
+            return Task.FromResult(IdentityAccountCreateResult.Success(Users[^1]));
+        }
 
         public Task<IdentityAccountCreateResult> CreateAsync(string userName, string? email, string fullName, string? phoneNumber, string role, string password, bool mustChangePassword, bool requireEmailVerification, CancellationToken cancellationToken)
         {

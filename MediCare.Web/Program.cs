@@ -19,6 +19,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddMediCare(builder.Configuration);
+GoogleSignIn.Register(builder.Services, builder.Configuration);
 builder.Services.ConfigureApplicationCookie(options => AuthCookiePolicy.Apply(options.Cookie, builder.Environment.IsDevelopment()));
 builder.Services.AddMediCareRateLimiting(RateLimitingOptions.Load(builder.Configuration));
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");

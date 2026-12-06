@@ -57,6 +57,54 @@ public sealed class IdentityAccountStore(UserManager<ApplicationUser> users) : I
         return IdentityAccountCreateResult.Success(user.Id);
     }
 
+    public async Task<IdentityAccountCreateResult> CreateWithExternalLoginAsync(
+        string userName,
+        string email,
+        string fullName,
+        string phoneNumber,
+        string role,
+        string loginProvider,
+        string providerKey,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = userName,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = fullName,
+            PhoneNumber = phoneNumber,
+            IsActive = true,
+            MustChangePassword = false,
+            RequiresEmailVerification = false
+        };
+
+        IdentityResult created;
+        try
+        {
+            created = await users.CreateAsync(user);
+        }
+        catch (DbUpdateException exception) when (IsUniqueConstraint(exception))
+        {
+            return IdentityAccountCreateResult.Failure(["An account with the provided details already exists."]);
+        }
+
+        if (!created.Succeeded)
+            return IdentityAccountCreateResult.Failure(created.Errors.Select(error => error.Description));
+
+        var assigned = await users.AddToRoleAsync(user, role);
+        if (!assigned.Succeeded)
+            return IdentityAccountCreateResult.Failure(assigned.Errors.Select(error => error.Description));
+
+        var linked = await users.AddLoginAsync(user, new UserLoginInfo(loginProvider, providerKey, loginProvider));
+        if (!linked.Succeeded)
+            return IdentityAccountCreateResult.Failure(linked.Errors.Select(error => error.Description));
+
+        return IdentityAccountCreateResult.Success(user.Id);
+    }
+
     public async Task<IdentityAccountSnapshot?> FindAccountAsync(Guid userId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -15,6 +15,19 @@ public interface IIdentityAccountStore
         bool requireEmailVerification,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Creates a confirmed account with no password, in the given role, linked to an external login (for example Google).
+    /// </summary>
+    Task<IdentityAccountCreateResult> CreateWithExternalLoginAsync(
+        string userName,
+        string email,
+        string fullName,
+        string phoneNumber,
+        string role,
+        string loginProvider,
+        string providerKey,
+        CancellationToken cancellationToken);
+
     /// <summary>The account with its role names, or null when the account does not exist.</summary>
     Task<IdentityAccountSnapshot?> FindAccountAsync(Guid userId, CancellationToken cancellationToken);
 

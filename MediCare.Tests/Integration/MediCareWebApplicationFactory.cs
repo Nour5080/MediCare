@@ -1,8 +1,13 @@
+using System.Security.Claims;
 using MediCare.Application.Abstractions;
 using MediCare.Infrastructure.Persistence;
 using MediCare.Infrastructure.Storage;
 using MediCare.Web.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -100,6 +105,19 @@ public sealed class MediCareWebApplicationFactory : WebApplicationFactory<Progra
 
             // The disruption maintenance loop would run timers against the test database; the tests do not need it.
             services.RemoveAll<IHostedService>();
+
+            // The test host runs in Development and loads MediCare.Web's user-secrets, so once the Google keys are set
+            // there, Program would register the Google scheme and the tests would depend on the developer's machine.
+            // Take the scheme out so "Google is not configured" is always what the tests see.
+            services.PostConfigure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(options =>
+            {
+                if (options.Schemes is List<Microsoft.AspNetCore.Authentication.AuthenticationSchemeBuilder> schemes)
+                    schemes.RemoveAll(scheme => scheme.Name == MediCare.Web.GoogleSignIn.Scheme);
+            });
+
+            // Stand-in for the Google round trip, in the test host only: signs the external cookie in with the claims
+            // Google would return, so the app's callback runs unchanged.
+            services.AddSingleton<IStartupFilter, FakeExternalLoginStartupFilter>();
         });
     }
 
@@ -141,6 +159,41 @@ public sealed class MediCareWebApplicationFactory : WebApplicationFactory<Progra
         }
         throw new InvalidOperationException("The solution folder (MediCare.slnx) could not be found above the test output folder.");
     }
+}
+
+/// <summary>
+/// GET /__test/external-login?sub=&amp;email=&amp;name=&amp;verified= signs into the Identity external cookie as if Google had
+/// answered. Email and the verified claim are left out when their query value is empty or missing.
+/// </summary>
+internal sealed class FakeExternalLoginStartupFilter : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use(async (context, pipeline) =>
+        {
+            if (!context.Request.Path.Equals("/__test/external-login", StringComparison.Ordinal))
+            {
+                await pipeline();
+                return;
+            }
+
+            var query = context.Request.Query;
+            var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, query["sub"].ToString()) };
+            if (!string.IsNullOrEmpty(query["email"]))
+                claims.Add(new Claim(ClaimTypes.Email, query["email"].ToString()));
+            if (!string.IsNullOrEmpty(query["name"]))
+                claims.Add(new Claim(ClaimTypes.Name, query["name"].ToString()));
+            if (!string.IsNullOrEmpty(query["verified"]))
+                claims.Add(new Claim(MediCare.Web.GoogleSignIn.EmailVerifiedClaim, query["verified"].ToString()));
+
+            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Google"));
+            var properties = new AuthenticationProperties();
+            properties.Items["LoginProvider"] = "Google";
+            await context.SignInAsync(IdentityConstants.ExternalScheme, principal, properties);
+            context.Response.StatusCode = StatusCodes.Status200OK;
+        });
+        next(app);
+    };
 }
 
 /// <summary>Keeps sent emails in memory instead of sending them.</summary>

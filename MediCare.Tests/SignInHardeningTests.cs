@@ -85,7 +85,7 @@ public sealed class SignInHardeningTests
         var headers = new HeaderDictionary();
         SecurityHeadersMiddleware.Apply(headers);
 
-        Assert.Equal("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", headers["Content-Security-Policy"].ToString());
+        Assert.Equal("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'", headers["Content-Security-Policy"].ToString());
         Assert.Equal("nosniff", headers["X-Content-Type-Options"].ToString());
         Assert.Equal("DENY", headers["X-Frame-Options"].ToString());
         Assert.Equal("strict-origin-when-cross-origin", headers["Referrer-Policy"].ToString());

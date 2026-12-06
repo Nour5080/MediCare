@@ -200,6 +200,9 @@ internal sealed class FlowIdentityAccounts(params string[] takenEmails) : IIdent
     public Task<IdentityAccountCreateResult> CreateAsync(string userName, string? email, string fullName, string? phoneNumber, string role, string password, bool mustChangePassword, bool requireEmailVerification, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task<IdentityAccountCreateResult> CreateWithExternalLoginAsync(string userName, string email, string fullName, string phoneNumber, string role, string loginProvider, string providerKey, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<IdentityAccountSnapshot?> FindAccountAsync(Guid userId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

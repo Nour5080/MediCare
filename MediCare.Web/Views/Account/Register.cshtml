@@ -14,41 +14,44 @@
             <p>@L["Request appointments, follow your place in the queue and keep every prescription with you."]</p>
         </div>
     </div>
-    <form class="mc-signin-card" asp-action="Register" method="post">
+    <div class="mc-signin-card">
         <h1>@L["Create patient account"]</h1>
         <p class="mc-signin-sub">@L["Register with an Egyptian mobile number and your email. You'll sign in with the number."]</p>
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <div>
-            <label asp-for="FullName" class="form-label"></label>
-            <input asp-for="FullName" class="form-control" autocomplete="name" />
-            <span asp-validation-for="FullName" class="field-validation-error"></span>
-        </div>
-        <div>
-            <label asp-for="PhoneNumber" class="form-label"></label>
-            <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" inputmode="tel" dir="ltr" />
-            <span asp-validation-for="PhoneNumber" class="field-validation-error"></span>
-        </div>
-        <div>
-            <label asp-for="Email" class="form-label">@L["Email"]</label>
-            <input asp-for="Email" class="form-control" autocomplete="email" dir="ltr" placeholder="name@example.com" aria-describedby="email-hint" />
-            <small id="email-hint" class="text-secondary d-block mt-1">@L["We'll send a 6-digit code here to confirm it's you."]</small>
-            <span asp-validation-for="Email" class="field-validation-error"></span>
-        </div>
-        <div class="mc-signin-pair">
+        <form asp-action="Register" method="post" class="mc-signin-form">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <div>
-                <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" class="form-control" autocomplete="new-password" />
-                <span asp-validation-for="Password" class="field-validation-error"></span>
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" />
+                <span asp-validation-for="FullName" class="field-validation-error"></span>
             </div>
             <div>
-                <label asp-for="ConfirmPassword" class="form-label"></label>
-                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-                <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+                <label asp-for="PhoneNumber" class="form-label"></label>
+                <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" inputmode="tel" dir="ltr" />
+                <span asp-validation-for="PhoneNumber" class="field-validation-error"></span>
             </div>
-        </div>
-        <button type="submit" class="btn btn-primary mc-btn-block">@L["Create account"]</button>
+            <div>
+                <label asp-for="Email" class="form-label">@L["Email"]</label>
+                <input asp-for="Email" class="form-control" autocomplete="email" dir="ltr" placeholder="name@example.com" aria-describedby="email-hint" />
+                <small id="email-hint" class="text-secondary d-block mt-1">@L["We'll send a 6-digit code here to confirm it's you."]</small>
+                <span asp-validation-for="Email" class="field-validation-error"></span>
+            </div>
+            <div class="mc-signin-pair">
+                <div>
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="field-validation-error"></span>
+                </div>
+                <div>
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mc-btn-block">@L["Create account"]</button>
+        </form>
+        @await Html.PartialAsync("_GoogleButton", (string?)null)
         <p class="mc-signin-alt">@L["Already registered?"] <a asp-action="Login">@L["Sign in"]</a></p>
-    </form>
+    </div>
 </section>
 
 @section Scripts {

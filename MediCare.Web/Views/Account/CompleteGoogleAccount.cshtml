@@ -1,0 +1,43 @@
+@model MediCare.Web.Models.CompleteGoogleAccountViewModel
+@using MediCare.Web.Models
+@{
+    ViewData["Title"] = L["Finish your account"].Value;
+}
+
+<section class="mc-signin mc-signin-page">
+    <div class="mc-signin-art">
+        <img class="is-on-deep" src="~/img/register-family.svg" alt="" />
+        <img class="is-on-light" src="~/img/register-family-light.svg" alt="" />
+        <div class="mc-signin-claim">
+            <span class="mc-wm">@UiIcons.Mark(44)<span>Medi<b>Care</b></span></span>
+            <h2>@L["Your visits, in one place."]</h2>
+            <p>@L["Request appointments, follow your place in the queue and keep every prescription with you."]</p>
+        </div>
+    </div>
+    <form class="mc-signin-card" asp-action="CompleteGoogleAccount" method="post">
+        <h1>@L["Finish your account"]</h1>
+        <p class="mc-signin-sub">@L["Your Google account is confirmed. Add your Egyptian mobile number to finish. You'll sign in with Google. To use the number too, set a password later with Change password; we'll email you a link."]</p>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <input asp-for="ReturnUrl" type="hidden" />
+        <div>
+            <span class="form-label">@L["Email"]</span>
+            <p class="form-control-plaintext" dir="ltr">@Model.Email</p>
+        </div>
+        <div>
+            <label asp-for="FullName" class="form-label"></label>
+            <input asp-for="FullName" class="form-control" autocomplete="name" />
+            <span asp-validation-for="FullName" class="field-validation-error"></span>
+        </div>
+        <div>
+            <label asp-for="PhoneNumber" class="form-label"></label>
+            <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" inputmode="tel" dir="ltr" />
+            <span asp-validation-for="PhoneNumber" class="field-validation-error"></span>
+        </div>
+        <button type="submit" class="btn btn-primary mc-btn-block">@L["Create account"]</button>
+        <p class="mc-signin-alt">@L["Already registered?"] <a asp-action="Login">@L["Sign in"]</a></p>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

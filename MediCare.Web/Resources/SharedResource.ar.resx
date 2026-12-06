@@ -661,6 +661,12 @@
   <data name="New patient?" xml:space="preserve">
     <value>مريض جديد؟</value>
   </data>
+  <data name="Continue with Google" xml:space="preserve">
+    <value>المتابعة بحساب جوجل</value>
+  </data>
+  <data name="or" xml:space="preserve">
+    <value>أو</value>
+  </data>
   <data name="Create patient account" xml:space="preserve">
     <value>إنشاء حساب مريض</value>
   </data>
@@ -1350,5 +1356,47 @@
   </data>
   <data name="{0} appointment requests are waiting for an answer." xml:space="preserve">
     <value>{0} طلبات مواعيد في انتظار الرد.</value>
+  </data>
+  <data name="Google sign-in didn't finish. Try again." xml:space="preserve">
+    <value>لم يكتمل تسجيل الدخول عبر جوجل. حاول مرة أخرى.</value>
+  </data>
+  <data name="Your Google account has no confirmed email. Use the form instead." xml:space="preserve">
+    <value>حساب جوجل الخاص بك ليس به بريد إلكتروني مؤكد. استخدم النموذج بدلاً من ذلك.</value>
+  </data>
+  <data name="An account already uses this email. Sign in with your mobile number." xml:space="preserve">
+    <value>هناك حساب يستخدم هذا البريد الإلكتروني بالفعل. سجّل الدخول برقم الموبايل.</value>
+  </data>
+  <data name="We couldn't sign you in with Google. If you have an account, sign in with your mobile number." xml:space="preserve">
+    <value>تعذّر تسجيل دخولك عبر جوجل. إذا كان لديك حساب، سجّل الدخول برقم الموبايل.</value>
+  </data>
+  <data name="Finish your account" xml:space="preserve">
+    <value>أكمل حسابك</value>
+  </data>
+  <data name="Your Google account is confirmed. Add your Egyptian mobile number to finish. You'll sign in with Google. To use the number too, set a password later with Change password; we'll email you a link." xml:space="preserve">
+    <value>تم تأكيد حساب جوجل الخاص بك. أضف رقم موبايلك المصري لإكمال الحساب. ستسجّل الدخول عبر جوجل. لاستخدام الرقم أيضاً، عيّن كلمة مرور لاحقاً من «تغيير كلمة المرور» وسنرسل لك رابطاً بالبريد.</value>
+  </data>
+  <data name="This number already has an account. Sign in with it." xml:space="preserve">
+    <value>هذا الرقم لديه حساب بالفعل. سجّل الدخول به.</value>
+  </data>
+  <data name="Set a password" xml:space="preserve">
+    <value>تعيين كلمة مرور</value>
+  </data>
+  <data name="Your account signs in with Google and has no password yet." xml:space="preserve">
+    <value>حسابك يسجّل الدخول عبر جوجل وليست له كلمة مرور بعد.</value>
+  </data>
+  <data name="We'll email you a link to set one, so you can also sign in with your mobile number." xml:space="preserve">
+    <value>سنرسل لك رابطاً بالبريد لتعيينها، فتتمكن أيضاً من تسجيل الدخول برقم الموبايل.</value>
+  </data>
+  <data name="Email me a link" xml:space="preserve">
+    <value>أرسل لي رابطاً بالبريد</value>
+  </data>
+  <data name="Check your email for a link to set your password." xml:space="preserve">
+    <value>تحقق من بريدك الإلكتروني للحصول على رابط لتعيين كلمة المرور.</value>
+  </data>
+  <data name="We couldn't send the link. Try again later." xml:space="preserve">
+    <value>تعذّر إرسال الرابط. حاول مرة أخرى لاحقاً.</value>
+  </data>
+  <data name="Incorrect password." xml:space="preserve">
+    <value>كلمة المرور غير صحيحة.</value>
   </data>
 </root>

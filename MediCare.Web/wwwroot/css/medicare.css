@@ -399,6 +399,14 @@ textarea.mc-field-ctl { height: auto; min-height: 88px; padding: var(--space-2) 
 .mc-signin-row input { accent-color: var(--teal); }
 .mc-signin a:not(.btn) { color: var(--link); font-weight: 500; }
 .mc-signin-alt { margin: 0; text-align: center; font-size: 14px; color: var(--ink-muted); }
+.mc-signin-form { display: grid; gap: var(--space-4); }
+.mc-signin-or { display: flex; align-items: center; gap: var(--space-3); font-size: 13px; color: var(--ink-muted); }
+.mc-signin-or::before, .mc-signin-or::after { content: ""; flex: 1; border-block-start: 1px solid var(--line); }
+.mc-btn-google { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); font-weight: 500;
+  --bs-btn-color: var(--ink); --bs-btn-bg: var(--surface-raised); --bs-btn-border-color: var(--line-strong);
+  --bs-btn-hover-color: var(--ink); --bs-btn-hover-bg: var(--surface-sunken); --bs-btn-hover-border-color: var(--line-strong);
+  --bs-btn-active-color: var(--ink); --bs-btn-active-bg: var(--surface-sunken); --bs-btn-active-border-color: var(--line-strong); }
+.mc-btn-google svg { width: 18px; height: 18px; flex: none; }
 .mc-btn-block { width: 100%; height: 46px; }
 @media (max-width: 760px) { .mc-signin { grid-template-columns: 1fr; } .mc-signin-art { min-height: 260px; } }
 

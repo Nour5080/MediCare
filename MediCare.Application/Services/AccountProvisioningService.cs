@@ -15,12 +15,15 @@ public interface IAccountProvisioningService
     /// <summary>Reception or Admin creates a Patient account for an in-person handover. The actor is checked inside the service.</summary>
     Task<AccountProvisioningResult> CreatePatientAsync(CreatePatientAccountRequest request, Guid actorUserId, CancellationToken cancellationToken);
     Task<AccountProvisioningResult> RegisterPatientAsync(RegisterPatientAccountRequest request, CancellationToken cancellationToken);
+    /// <summary>Creates a confirmed Patient account linked to an external login (for example Google). No password is set.</summary>
+    Task<AccountProvisioningResult> RegisterExternalPatientAsync(RegisterExternalPatientRequest request, CancellationToken cancellationToken);
 }
 
 public sealed record CreateDoctorAccountRequest(string Email, string FullName, Guid SpecializationId, int AppointmentDurationMinutes);
 public sealed record CreateStaffAccountRequest(string Email, string FullName);
 public sealed record CreatePatientAccountRequest(string PhoneNumber, string FullName);
 public sealed record RegisterPatientAccountRequest(string PhoneNumber, string FullName, string? Email, string Password);
+public sealed record RegisterExternalPatientRequest(string PhoneNumber, string FullName, string Email, string LoginProvider, string ProviderKey);
 public sealed record AccountProvisioningResult(bool Succeeded, string? TemporaryPassword, string? CanonicalPhone, IReadOnlyList<string> Errors)
 {
     public static AccountProvisioningResult Success(string? temporaryPassword = null, string? canonicalPhone = null) =>
@@ -143,6 +146,35 @@ public sealed class AccountProvisioningService(
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var created = await identity.CreateAsync(phone, email, request.FullName.Trim(), phone, PatientRole, request.Password, false, true, cancellationToken);
+        if (!created.Succeeded)
+            return AccountProvisioningResult.Failure(created.Errors.ToArray());
+
+        await accounts.AddPatientAsync(new Patient(Guid.NewGuid(), created.UserId, request.FullName.Trim(), phone), cancellationToken);
+        try
+        {
+            await accounts.SaveChangesAsync(cancellationToken);
+        }
+        catch (AccountProvisioningConflictException exception)
+        {
+            return AccountProvisioningResult.Failure(exception.Message);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return AccountProvisioningResult.Success(canonicalPhone: phone);
+    }
+
+    public async Task<AccountProvisioningResult> RegisterExternalPatientAsync(RegisterExternalPatientRequest request, CancellationToken cancellationToken)
+    {
+        if (!EgyptianMobileNumber.TryNormalize(request.PhoneNumber, out var phone, out var error))
+            return AccountProvisioningResult.Failure(error);
+        if (await accounts.PatientPhoneExistsAsync(phone, cancellationToken))
+            return AccountProvisioningResult.Failure("A patient account already uses this phone number.");
+
+        var email = NormalizeEmail(request.Email);
+        if (await identity.EmailExistsAsync(email, cancellationToken))
+            return AccountProvisioningResult.Failure("An account with this email already exists.");
+
+        await using var transaction = await unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var created = await identity.CreateWithExternalLoginAsync(phone, email, request.FullName.Trim(), phone, PatientRole, request.LoginProvider, request.ProviderKey, cancellationToken);
         if (!created.Succeeded)
             return AccountProvisioningResult.Failure(created.Errors.ToArray());
 

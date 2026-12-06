@@ -14,36 +14,43 @@
             <p>@L["Book visits, follow your place in the queue and keep every prescription in one place."]</p>
         </div>
     </div>
-    <form class="mc-signin-card" asp-action="Login" method="post">
+    <div class="mc-signin-card">
         <h1>@L["Welcome back"]</h1>
         <p class="mc-signin-sub">@L["Patients use their mobile number; staff use their username."]</p>
         @if (TempData["StatusMessage"] is string message)
         {
             <div class="alert alert-success" role="status">@L[message]</div>
         }
-        <input asp-for="ReturnUrl" type="hidden" />
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <div>
-            <label asp-for="UserName" class="form-label"></label>
-            <input asp-for="UserName" class="form-control" autocomplete="username" dir="ltr" placeholder="@L["01012345678 or name@clinic.com"]" data-check="login-username" />
-            <span asp-validation-for="UserName" class="field-validation-error"></span>
-        </div>
-        <div>
-            <label asp-for="Password" class="form-label"></label>
-            <input asp-for="Password" class="form-control" autocomplete="current-password" data-check="login-password" data-caps-warning />
-            <span asp-validation-for="Password" class="field-validation-error"></span>
-            <span class="mc-caps" hidden>@UiIcons.Icon("alert", small: true) @L["Caps Lock is on"]</span>
-        </div>
-        <div class="mc-signin-row">
-            <div class="form-check m-0">
-                <input asp-for="RememberMe" class="form-check-input" />
-                <label asp-for="RememberMe" class="form-check-label"></label>
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger" role="alert">@L[errorMessage]</div>
+        }
+        <form asp-action="Login" method="post" class="mc-signin-form">
+            <input asp-for="ReturnUrl" type="hidden" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div>
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control" autocomplete="username" dir="ltr" placeholder="@L["01012345678 or name@clinic.com"]" data-check="login-username" />
+                <span asp-validation-for="UserName" class="field-validation-error"></span>
             </div>
-            <a asp-action="ForgotPassword">@L["Forgot your password?"]</a>
-        </div>
-        <button type="submit" class="btn btn-primary mc-btn-block">@L["Sign in"]</button>
+            <div>
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="current-password" data-check="login-password" data-caps-warning />
+                <span asp-validation-for="Password" class="field-validation-error"></span>
+                <span class="mc-caps" hidden>@UiIcons.Icon("alert", small: true) @L["Caps Lock is on"]</span>
+            </div>
+            <div class="mc-signin-row">
+                <div class="form-check m-0">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label"></label>
+                </div>
+                <a asp-action="ForgotPassword">@L["Forgot your password?"]</a>
+            </div>
+            <button type="submit" class="btn btn-primary mc-btn-block">@L["Sign in"]</button>
+        </form>
+        @await Html.PartialAsync("_GoogleButton", Model.ReturnUrl)
         <p class="mc-signin-alt">@L["New patient?"] <a asp-action="Register">@L["Create an account"]</a></p>
-    </form>
+    </div>
 </section>
 
 @section Scripts {

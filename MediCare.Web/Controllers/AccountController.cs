@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediCare.Application.Abstractions;
 using MediCare.Application.Services;
 using MediCare.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,8 @@ public sealed class AccountController(
     IPasswordResetLinkMailer passwordResetLinkMailer,
     Microsoft.Extensions.Caching.Memory.IMemoryCache memoryCache,
     ILogger<AccountController> logger,
-    IStringLocalizer<SharedResource> localizer) : Controller
+    IStringLocalizer<SharedResource> localizer,
+    Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider schemeProvider) : Controller
 {
     /// <summary>Minimum gap between two "Forgot password" resets of the same account, so it cannot be used to flood an inbox or keep an account locked out.</summary>
     private static readonly TimeSpan ForgotPasswordCooldown = TimeSpan.FromMinutes(10);
@@ -353,6 +355,178 @@ public sealed class AccountController(
         return View(model);
     }
 
+    private const string GoogleNotFinished = "Google sign-in didn't finish. Try again.";
+    private const string GoogleNoConfirmedEmail = "Your Google account has no confirmed email. Use the form instead.";
+    private const string GoogleEmailInUse = "An account already uses this email. Sign in with your mobile number.";
+    private const string GooglePhoneInUse = "This number already has an account. Sign in with it.";
+    private const string GoogleCannotSignIn = "We couldn't sign you in with Google. If you have an account, sign in with your mobile number.";
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ExternalLogin(string? returnUrl = null)
+    {
+        if (await schemeProvider.GetSchemeAsync(GoogleSignIn.Scheme) is null)
+            return NotFound();
+
+        var callback = Url.Action(nameof(ExternalLoginCallback), new { returnUrl = LocalOrNull(returnUrl) });
+        var properties = signInManager.ConfigureExternalAuthenticationProperties(GoogleSignIn.Scheme, callback);
+        return Challenge(properties, GoogleSignIn.Scheme);
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> ExternalLoginCallback(string? returnUrl = null, string? remoteError = null)
+    {
+        returnUrl = LocalOrNull(returnUrl);
+        var info = string.IsNullOrEmpty(remoteError) ? await signInManager.GetExternalLoginInfoAsync() : null;
+        if (info is null || info.LoginProvider != GoogleSignIn.Scheme)
+            return await GoogleRefusedAsync(GoogleNotFinished, returnUrl);
+
+        // Already linked: sign in, with the same deactivated-account rule as a password sign-in.
+        var signedIn = await signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+        if (signedIn.Succeeded)
+        {
+            var linked = await userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+            if (!AccountAccessPolicy.IsSessionAllowed(linked is not null, linked?.IsActive ?? false))
+            {
+                await signInManager.SignOutAsync();
+                return await GoogleRefusedAsync(GoogleCannotSignIn, returnUrl);
+            }
+            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+            return LocalOrHome(returnUrl);
+        }
+        if (signedIn.IsLockedOut || signedIn.IsNotAllowed)
+            return await GoogleRefusedAsync(GoogleCannotSignIn, returnUrl);
+
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email) || !GoogleSignIn.IsEmailVerified(info.Principal))
+            return await GoogleRefusedAsync(GoogleNoConfirmedEmail, returnUrl);
+
+        ApplicationUser? existing = null;
+        var lookup = EmailLookup.None;
+        try
+        {
+            existing = await userManager.FindByEmailAsync(email);
+            if (existing is not null)
+                lookup = EmailLookup.Found;
+        }
+        catch (InvalidOperationException)
+        {
+            // Two accounts share this address; there is no safe account to pick.
+            lookup = EmailLookup.Ambiguous;
+        }
+
+        var isPatient = false;
+        if (existing is not null)
+        {
+            var roles = await userManager.GetRolesAsync(existing);
+            isPatient = roles.Count == 1 && roles[0] == MediCareRoles.Patient;
+        }
+
+        switch (GoogleSignInPolicy.Decide(lookup, isPatient, existing?.EmailConfirmed ?? false, existing?.IsActive ?? false))
+        {
+            case GoogleEmailDecision.LinkExisting:
+                if (await userManager.IsLockedOutAsync(existing!))
+                    return await GoogleRefusedAsync(GoogleCannotSignIn, returnUrl);
+                var added = await userManager.AddLoginAsync(existing!, info);
+                if (!added.Succeeded)
+                    return await GoogleRefusedAsync(GoogleNotFinished, returnUrl);
+                await signInManager.SignInAsync(existing!, isPersistent: false);
+                await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                return LocalOrHome(returnUrl);
+            case GoogleEmailDecision.CreateNew:
+                return RedirectToAction(nameof(CompleteGoogleAccount), new { returnUrl });
+            default:
+                return await GoogleRefusedAsync(GoogleEmailInUse, returnUrl);
+        }
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> CompleteGoogleAccount(string? returnUrl = null)
+    {
+        var pending = await ReadPendingGoogleAsync();
+        if (pending is null)
+            return await GoogleRefusedAsync(GoogleNotFinished, returnUrl);
+
+        return View(new CompleteGoogleAccountViewModel
+        {
+            FullName = Truncate(pending.Value.Info.Principal.FindFirstValue(ClaimTypes.Name), 200),
+            Email = pending.Value.Email,
+            ReturnUrl = LocalOrNull(returnUrl)
+        });
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Register)]
+    public async Task<IActionResult> CompleteGoogleAccount(CompleteGoogleAccountViewModel model, CancellationToken cancellationToken)
+    {
+        var pending = await ReadPendingGoogleAsync();
+        if (pending is null)
+            return await GoogleRefusedAsync(GoogleNotFinished, model.ReturnUrl);
+
+        var (info, email) = pending.Value;
+        model.Email = email;
+        model.ReturnUrl = LocalOrNull(model.ReturnUrl);
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var result = await accountProvisioningService.RegisterExternalPatientAsync(
+            new RegisterExternalPatientRequest(model.PhoneNumber, model.FullName, email, info.LoginProvider, info.ProviderKey),
+            cancellationToken);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+            {
+                // The design's wording for a number that already has an account (e.g. made by reception).
+                var text = error == "A patient account already uses this phone number." ? GooglePhoneInUse : error;
+                ModelState.AddModelError(string.Empty, localizer[text].Value);
+            }
+            return View(model);
+        }
+
+        var user = await userManager.FindByNameAsync(result.CanonicalPhone!);
+        if (user is null)
+            return RedirectToAction(nameof(Login));
+        await signInManager.SignInAsync(user, isPersistent: false);
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        return LocalOrHome(model.ReturnUrl);
+    }
+
+    /// <summary>
+    /// The Google sign-in waiting for its finish page, or null. The checks of the callback are repeated here because the
+    /// external cookie exists before the callback runs, so the finish page can be opened directly.
+    /// </summary>
+    private async Task<(ExternalLoginInfo Info, string Email)?> ReadPendingGoogleAsync()
+    {
+        var info = await signInManager.GetExternalLoginInfoAsync();
+        if (info is null || info.LoginProvider != GoogleSignIn.Scheme)
+            return null;
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email) || !GoogleSignIn.IsEmailVerified(info.Principal))
+            return null;
+        return (info, email);
+    }
+
+    private async Task<IActionResult> GoogleRefusedAsync(string message, string? returnUrl)
+    {
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        TempData["ErrorMessage"] = message;
+        return RedirectToAction(nameof(Login), new { returnUrl = LocalOrNull(returnUrl) });
+    }
+
+    private string? LocalOrNull(string? returnUrl) => Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+
+    private IActionResult LocalOrHome(string? returnUrl) =>
+        Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction("Index", "Home");
+
+    private static string Truncate(string? value, int length) =>
+        string.IsNullOrEmpty(value) ? string.Empty : value.Length <= length ? value : value[..length];
+
     [AllowAnonymous]
     [HttpGet]
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
@@ -487,7 +661,52 @@ public sealed class AccountController(
 
     [Authorize]
     [HttpGet]
-    public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
+    public async Task<IActionResult> ChangePassword()
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+            return Challenge();
+        // Accounts made with Google have no password to change; the page offers an emailed link instead.
+        ViewBag.NoPassword = !await userManager.HasPasswordAsync(user);
+        return View(new ChangePasswordViewModel());
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(RateLimitPolicies.Otp)]
+    public async Task<IActionResult> SendSetPasswordLink(CancellationToken cancellationToken)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null)
+            return Challenge();
+        if (await userManager.HasPasswordAsync(user))
+            return RedirectToAction(nameof(ChangePassword));
+
+        const string failed = "We couldn't send the link. Try again later.";
+        if (!user.IsActive || !user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        {
+            TempData["ErrorMessage"] = failed;
+            return RedirectToAction(nameof(ChangePassword));
+        }
+
+        var cooldownKey = "set-password:" + user.Id;
+        if (memoryCache.TryGetValue(cooldownKey, out _))
+        {
+            TempData["StatusMessage"] = SetPasswordLinkSent;
+            return RedirectToAction(nameof(ChangePassword));
+        }
+        memoryCache.Set(cooldownKey, true, ForgotPasswordCooldown);
+
+        var sent = await passwordReset.CanResetOwnPasswordAsync(user.Id, cancellationToken) &&
+                   (await passwordResetLinkMailer.SendAsync(user.Id, SiteUrl, cancellationToken)).Status == TemporaryPasswordMailStatus.Sent;
+        if (!sent)
+            memoryCache.Remove(cooldownKey);
+        TempData[sent ? "StatusMessage" : "ErrorMessage"] = sent ? SetPasswordLinkSent : failed;
+        return RedirectToAction(nameof(ChangePassword));
+    }
+
+    private const string SetPasswordLinkSent = "Check your email for a link to set your password.";
 
     [Authorize]
     [HttpPost]
@@ -495,12 +714,13 @@ public sealed class AccountController(
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
     {
-        if (!ModelState.IsValid)
-            return View(model);
-
         var user = await userManager.GetUserAsync(User);
         if (user is null)
             return Challenge();
+        if (!await userManager.HasPasswordAsync(user))
+            return RedirectToAction(nameof(ChangePassword));
+        if (!ModelState.IsValid)
+            return View(model);
 
         // Identity persists this flag with the password hash in its single user update.
         var previousMustChangePassword = user.MustChangePassword;

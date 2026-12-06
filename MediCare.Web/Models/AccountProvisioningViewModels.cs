@@ -67,6 +67,23 @@ public sealed class PatientRegistrationViewModel
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 
+/// <summary>The "Finish your account" page after Google: the name and the mobile number. The email is shown, never posted.</summary>
+public sealed class CompleteGoogleAccountViewModel
+{
+    [Required(ErrorMessage = ValidationText.Required), StringLength(200, ErrorMessage = ValidationText.MaxLength)]
+    [Display(Name = "Full name")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = ValidationText.Required), StringLength(32, ErrorMessage = ValidationText.MaxLength)]
+    [Display(Name = "Egyptian mobile number")]
+    public string PhoneNumber { get; set; } = string.Empty;
+
+    /// <summary>Display only. The account's email always comes from the Google sign-in, not from this field.</summary>
+    public string? Email { get; set; }
+
+    public string? ReturnUrl { get; set; }
+}
+
 public sealed class AccountCreatedViewModel
 {
     /// <summary>After a patient password reset: whether the temporary password was also emailed.</summary>
