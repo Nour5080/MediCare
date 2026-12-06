@@ -81,14 +81,25 @@ public enum GoogleEmailDecision
 public static class GoogleSignInPolicy
 {
     /// <summary>
-    /// Only an unused email creates a new account. A single, confirmed, active patient account is linked.
-    /// Everything else (several matches, staff, unconfirmed or inactive accounts) is refused.
+    /// Only an unused email creates a new account. A single, confirmed, active patient account is linked, and only
+    /// for a Gmail address: for other domains Google cannot vouch that the Google account's owner still holds the
+    /// address. Everything else (several matches, staff, unconfirmed or inactive accounts, non-Gmail) is refused.
     /// </summary>
-    public static GoogleEmailDecision Decide(EmailLookup lookup, bool isPatient, bool emailConfirmed, bool isActive) =>
+    public static GoogleEmailDecision Decide(EmailLookup lookup, bool isPatient, bool emailConfirmed, bool isActive, bool isGmail) =>
         lookup switch
         {
             EmailLookup.None => GoogleEmailDecision.CreateNew,
-            EmailLookup.Found when isPatient && emailConfirmed && isActive => GoogleEmailDecision.LinkExisting,
+            EmailLookup.Found when isPatient && emailConfirmed && isActive && isGmail => GoogleEmailDecision.LinkExisting,
             _ => GoogleEmailDecision.Refuse
         };
+
+    public static bool IsGmailAddress(string email)
+    {
+        var at = email.LastIndexOf('@');
+        if (at < 0)
+            return false;
+        var domain = email[(at + 1)..];
+        return domain.Equals("gmail.com", StringComparison.OrdinalIgnoreCase) ||
+               domain.Equals("googlemail.com", StringComparison.OrdinalIgnoreCase);
+    }
 }

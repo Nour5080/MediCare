@@ -9,10 +9,12 @@ registration pages only when both Google keys are configured. Without them the s
   edited, the email is shown read-only, and the patient enters an Egyptian mobile number. The account is created
   with the email already confirmed, so there is no 6-digit code step and no password.
 - **Returning patient:** signed in straight away, unless the account is deactivated.
-- **Email already used by a patient account with a confirmed email:** Google is linked to that account and the
-  patient is signed in.
-- **Email used by an unconfirmed account, or by a doctor, receptionist or admin:** refused with "An account already
-  uses this email. Sign in with your mobile number."
+- **Gmail address already used by a patient account with a confirmed email:** Google is linked to that account and
+  the patient is signed in.
+- **Email used by an unconfirmed account, by a doctor, receptionist or admin, or by a patient account whose address
+  is not Gmail:** refused with "An account already uses this email. Sign in with your mobile number." Only Gmail
+  addresses are linked automatically, because for other domains Google cannot vouch that the Google account's
+  owner still holds the address.
 - **Mobile number already has an account** (for example one made by Reception): refused with "This number already
   has an account. Sign in with it." Accounts are never linked by phone number, because anyone can type someone
   else's number.

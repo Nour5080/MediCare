@@ -174,9 +174,9 @@ public sealed partial class GoogleSignInFlowTests(PageWorldFixture world)
     }
 
     [Fact]
-    public async Task Google_email_of_a_confirmed_patient_links_and_signs_in()
+    public async Task Gmail_address_of_a_confirmed_patient_links_and_signs_in()
     {
-        var email = NewEmail();
+        var email = $"google-{Guid.NewGuid():N}@gmail.com";
         await CreatePatientWithEmailAsync(email, confirmed: true);
         var sub = NewSub();
         var session = PageSession.Anonymous(world.Factory);
@@ -197,12 +197,15 @@ public sealed partial class GoogleSignInFlowTests(PageWorldFixture world)
     }
 
     [Fact]
-    public async Task Google_email_of_an_unconfirmed_or_staff_account_is_refused()
+    public async Task Google_email_of_an_unconfirmed_staff_or_non_gmail_account_is_refused()
     {
-        var unconfirmedEmail = NewEmail();
+        var unconfirmedEmail = $"google-{Guid.NewGuid():N}@gmail.com";
         await CreatePatientWithEmailAsync(unconfirmedEmail, confirmed: false);
+        // A confirmed patient, but the address is not Gmail: Google cannot vouch that its owner still holds it.
+        var nonGmailEmail = NewEmail();
+        await CreatePatientWithEmailAsync(nonGmailEmail, confirmed: true);
 
-        foreach (var email in new[] { unconfirmedEmail, MediCareWebApplicationFactory.AdminEmail })
+        foreach (var email in new[] { unconfirmedEmail, MediCareWebApplicationFactory.AdminEmail, nonGmailEmail })
         {
             var session = PageSession.Anonymous(world.Factory);
             await FakeGoogleLoginAsync(session, NewSub(), email);

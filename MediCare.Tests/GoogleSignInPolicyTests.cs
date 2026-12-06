@@ -14,16 +14,31 @@ namespace MediCare.Tests;
 public sealed class GoogleSignInPolicyTests
 {
     [Theory]
-    [InlineData(EmailLookup.None, false, false, false, GoogleEmailDecision.CreateNew)]
-    [InlineData(EmailLookup.Found, true, true, true, GoogleEmailDecision.LinkExisting)]
-    [InlineData(EmailLookup.Found, true, false, true, GoogleEmailDecision.Refuse)]
-    [InlineData(EmailLookup.Found, false, true, true, GoogleEmailDecision.Refuse)]
-    [InlineData(EmailLookup.Found, true, true, false, GoogleEmailDecision.Refuse)]
-    [InlineData(EmailLookup.Ambiguous, true, true, true, GoogleEmailDecision.Refuse)]
+    [InlineData(EmailLookup.None, false, false, false, false, GoogleEmailDecision.CreateNew)]
+    [InlineData(EmailLookup.None, false, false, false, true, GoogleEmailDecision.CreateNew)]
+    [InlineData(EmailLookup.Found, true, true, true, true, GoogleEmailDecision.LinkExisting)]
+    [InlineData(EmailLookup.Found, true, true, true, false, GoogleEmailDecision.Refuse)]
+    [InlineData(EmailLookup.Found, true, false, true, true, GoogleEmailDecision.Refuse)]
+    [InlineData(EmailLookup.Found, false, true, true, true, GoogleEmailDecision.Refuse)]
+    [InlineData(EmailLookup.Found, true, true, false, true, GoogleEmailDecision.Refuse)]
+    [InlineData(EmailLookup.Ambiguous, true, true, true, true, GoogleEmailDecision.Refuse)]
     public void Decide_maps_the_lookup_and_account_state_to_a_sign_in_decision(
-        EmailLookup lookup, bool isPatient, bool emailConfirmed, bool isActive, GoogleEmailDecision expected)
+        EmailLookup lookup, bool isPatient, bool emailConfirmed, bool isActive, bool isGmail, GoogleEmailDecision expected)
     {
-        Assert.Equal(expected, GoogleSignInPolicy.Decide(lookup, isPatient, emailConfirmed, isActive));
+        Assert.Equal(expected, GoogleSignInPolicy.Decide(lookup, isPatient, emailConfirmed, isActive, isGmail));
+    }
+
+    [Theory]
+    [InlineData("salma@gmail.com", true)]
+    [InlineData("Salma.Ali@GMAIL.COM", true)]
+    [InlineData("salma@googlemail.com", true)]
+    [InlineData("salma@company.com", false)]
+    [InlineData("salma@gmail.com.evil.example", false)]
+    [InlineData("gmail.com@company.com", false)]
+    [InlineData("", false)]
+    public void Only_gmail_addresses_count_as_gmail(string email, bool expected)
+    {
+        Assert.Equal(expected, GoogleSignInPolicy.IsGmailAddress(email));
     }
 
     [Theory]

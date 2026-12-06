@@ -425,7 +425,8 @@ public sealed class AccountController(
             isPatient = roles.Count == 1 && roles[0] == MediCareRoles.Patient;
         }
 
-        switch (GoogleSignInPolicy.Decide(lookup, isPatient, existing?.EmailConfirmed ?? false, existing?.IsActive ?? false))
+        switch (GoogleSignInPolicy.Decide(lookup, isPatient, existing?.EmailConfirmed ?? false, existing?.IsActive ?? false,
+                    GoogleSignInPolicy.IsGmailAddress(email)))
         {
             case GoogleEmailDecision.LinkExisting:
                 if (await userManager.IsLockedOutAsync(existing!))
